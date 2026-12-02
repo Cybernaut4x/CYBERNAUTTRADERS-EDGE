@@ -1,0 +1,639 @@
+HTML
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CYBERNAUTTRADERS EDGE</title>
+
+<style>
+:root {
+  --bg:#080d16;
+  --panel:#111b2b;
+  --panel2:#172438;
+  --cyan:#00d9ff;
+  --green:#00df91;
+  --red:#ff526b;
+  --text:#f1f5fa;
+  --muted:#8493a8;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+header {
+  padding:24px 18px;
+  background:linear-gradient(130deg,#10263b,#07101e);
+  border-bottom:1px solid #24354b;
+}
+.logo {color:var(--cyan);font-weight:bold;letter-spacing:2px;font-size:19px}
+.tagline {color:var(--muted);font-size:12px;margin-top:7px}
+nav {
+  display:flex;
+  overflow-x:auto;
+  gap:8px;
+  padding:12px;
+  background:#0c1522;
+  position:sticky;
+  top:0;
+  z-index:5;
+}
+nav button {
+  border:1px solid #29394e;
+  background:var(--panel);
+  color:white;
+  padding:12px 16px;
+  border-radius:9px;
+  white-space:nowrap;
+}
+nav button.active {background:var(--cyan);color:#00131d;font-weight:bold}
+main {padding:16px;max-width:1100px;margin:auto}
+h2 {font-size:19px;margin:15px 0}
+h3 {font-size:14px;color:var(--muted)}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.card {
+  background:var(--panel);
+  border:1px solid #23354c;
+  border-radius:13px;
+  padding:16px;
+  margin-bottom:13px;
+  min-width:0;
+}
+.metric {font-size:24px;font-weight:bold;margin-top:12px}
+.muted {color:var(--muted);font-size:12px}
+.green {color:var(--green)}
+.red {color:var(--red)}
+.cyan {color:var(--cyan)}
+button,.btn {cursor:pointer}
+.primary {
+  background:var(--cyan);
+  color:#00131d;
+  border:0;
+  padding:13px 18px;
+  border-radius:9px;
+  font-weight:bold;
+}
+.danger {
+  background:#4b1e2a;
+  color:#ff9aaa;
+  border:0;
+  padding:8px;
+  border-radius:7px;
+}
+input,select,textarea {
+  width:100%;
+  background:#091321;
+  border:1px solid #304158;
+  border-radius:8px;
+  padding:12px;
+  color:white;
+  margin-top:6px;
+  margin-bottom:13px;
+}
+label {font-size:12px;color:#aebdd0}
+textarea {min-height:75px;resize:vertical}
+.formgrid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+table {width:100%;border-collapse:collapse;font-size:12px}
+th,td {
+  padding:12px 8px;
+  border-bottom:1px solid #26364a;
+  text-align:left;
+}
+th {color:var(--cyan)}
+.tablewrap {overflow-x:auto}
+.section {display:none}
+.section.active {display:block}
+.chartbox {width:100%;height:210px}
+canvas {width:100%;height:200px}
+.trade-images {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.trade-images img {
+  width:100%;
+  border-radius:8px;
+  border:1px solid #34465b;
+}
+.empty {text-align:center;color:var(--muted);padding:30px}
+footer {text-align:center;color:var(--muted);padding:30px;font-size:11px}
+@media(max-width:420px) {
+  .metric {font-size:20px}
+  .card {padding:12px}
+  th,td {padding:10px 6px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">◉ CYBERNAUTTRADERS</div>
+  <div style="font-size:25px;font-weight:bold;margin-top:12px">
+    EDGE <span class="cyan">.</span>
+  </div>
+  <div class="tagline">
+    TRADE WITH DISCIPLINE. EXECUTE WITH PRECISION.
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('dashboard',this)">Dashboard</button>
+  <button onclick="showTab('tradelog',this)">Trade Log</button>
+  <button onclick="showTab('charts',this)">Charts</button>
+  <button onclick="showTab('performance',this)">Performance</button>
+</nav>
+
+<main>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="section active">
+
+<h2>Trading Dashboard</h2>
+<p class="muted">Your trading performance at a glance.</p>
+
+<div class="grid">
+  <div class="card">
+    <div class="muted">TOTAL TRADES</div>
+    <div class="metric cyan" id="totalTrades">0</div>
+  </div>
+  <div class="card">
+    <div class="muted">WIN RATE</div>
+    <div class="metric green" id="winRate">0%</div>
+  </div>
+  <div class="card">
+    <div class="muted">NET P&L</div>
+    <div class="metric" id="netPnl">$0.00</div>
+  </div>
+  <div class="card">
+    <div class="muted">AVERAGE RR</div>
+    <div class="metric cyan" id="avgRR">0.00R</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>EQUITY CURVE</h3>
+  <canvas id="equityChart"></canvas>
+</div>
+
+<div class="card">
+  <h3>TRADE SUMMARY</h3>
+  <div class="grid">
+    <div>
+      <div class="muted">Winning trades</div>
+      <div class="metric green" id="wins">0</div>
+    </div>
+    <div>
+      <div class="muted">Losing trades</div>
+      <div class="metric red" id="losses">0</div>
+    </div>
+  </div>
+</div>
+
+<button class="primary" onclick="showTab('tradelog',document.querySelectorAll('nav button')[1])">
++ ADD NEW TRADE
+</button>
+
+</section>
+
+<!-- TRADE LOG -->
+<section id="tradelog" class="section">
+
+<h2>Trade Journal</h2>
+<p class="muted">Record every trade. Review every decision.</p>
+
+<div class="card">
+<h3>ADD NEW TRADE</h3>
+
+<form id="tradeForm">
+
+<div class="formgrid">
+  <div>
+    <label>Date</label>
+    <input type="date" id="date" required>
+  </div>
+  <div>
+    <label>Time</label>
+    <input type="time" id="time" required>
+  </div>
+</div>
+
+<label>Instrument</label>
+<select id="instrument">
+  <option>XAUUSD</option>
+  <option>XAGUSD</option>
+  <option>GBPUSD</option>
+  <option>EURUSD</option>
+  <option>US30</option>
+  <option>NAS100</option>
+</select>
+
+<div class="formgrid">
+  <div>
+    <label>Direction</label>
+    <select id="direction">
+      <option>BUY</option>
+      <option>SELL</option>
+    </select>
+  </div>
+  <div>
+    <label>Result</label>
+    <select id="result">
+      <option value="win">WIN</option>
+      <option value="loss">LOSS</option>
+      <option value="breakeven">BREAKEVEN</option>
+    </select>
+  </div>
+</div>
+
+<div class="formgrid">
+  <div>
+    <label>Entry Price</label>
+    <input type="number" step="any" id="entry" placeholder="Entry price">
+  </div>
+  <div>
+    <label>Exit Price</label>
+    <input type="number" step="any" id="exit" placeholder="Exit price">
+  </div>
+</div>
+
+<div class="formgrid">
+  <div>
+    <label>Profit / Loss ($)</label>
+    <input type="number" step="any" id="pnl" placeholder="e.g. 15 or -10" required>
+  </div>
+  <div>
+    <label>Risk Reward (R)</label>
+    <input type="number" step="any" min="0" id="rr" placeholder="e.g. 3">
+  </div>
+</div>
+
+<label>Before Entry Chart Image URL</label>
+<input type="url" id="before" placeholder="Paste chart image URL">
+
+<label>After Entry Chart Image URL</label>
+<input type="url" id="after" placeholder="Paste chart image URL">
+
+<label>Setup / Strategy</label>
+<select id="setup">
+  <option>Liquidity Sweep</option>
+  <option>CHoCH</option>
+  <option>BOS</option>
+  <option>Order Block</option>
+  <option>FVG</option>
+  <option>Other</option>
+</select>
+
+<label>Trading Session</label>
+<select id="session">
+  <option>London</option>
+  <option>New York</option>
+  <option>Asian</option>
+  <option>Other</option>
+</select>
+
+<label>Trade Notes / Lessons</label>
+<textarea id="notes" placeholder="Why did you enter? Did you follow your rules? What did you learn?"></textarea>
+
+<button class="primary" type="submit" style="width:100%">
+SAVE TRADE
+</button>
+
+</form>
+</div>
+
+<h2>Trade History</h2>
+<div class="card tablewrap">
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Instrument</th>
+<th>Direction</th>
+<th>Result</th>
+<th>P&L</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="tradeRows"></tbody>
+</table>
+<div id="emptyTrades" class="empty">No trades recorded yet.</div>
+</div>
+</section>
+
+<!-- CHARTS -->
+<section id="charts" class="section">
+<h2>Trade Charts</h2>
+<p class="muted">Review your entries and exits.</p>
+<div id="chartList"></div>
+</section>
+
+<!-- PERFORMANCE -->
+<section id="performance" class="section">
+<h2>Performance Analytics</h2>
+
+<div class="grid">
+  <div class="card">
+    <div class="muted">WINNING TRADES</div>
+    <div class="metric green" id="pWins">0</div>
+  </div>
+  <div class="card">
+    <div class="muted">LOSING TRADES</div>
+    <div class="metric red" id="pLosses">0</div>
+  </div>
+  <div class="card">
+    <div class="muted">TOTAL PROFITS</div>
+    <div class="metric green" id="grossProfit">$0</div>
+  </div>
+  <div class="card">
+    <div class="muted">TOTAL LOSSES</div>
+    <div class="metric red" id="grossLoss">$0</div>
+  </div>
+</div>
+
+<div class="card">
+<h3>PROFIT FACTOR</h3>
+<div class="metric cyan" id="profitFactor">0.00</div>
+<p class="muted">Gross profits divided by gross losses.</p>
+</div>
+
+<div class="card">
+<h3>SESSION PERFORMANCE</h3>
+<div id="sessionStats"></div>
+</div>
+
+<div class="card">
+<h3>STRATEGY PERFORMANCE</h3>
+<div id="strategyStats"></div>
+</div>
+
+<button class="primary" onclick="exportCSV()">EXPORT TRADES TO CSV</button>
+</section>
+
+</main>
+
+<footer>
+CYBERNAUTTRADERS EDGE © 2026<br>
+DISCIPLINE • CONSISTENCY • PRECISION
+</footer>
+
+<script>
+
+let trades = JSON.parse(localStorage.getItem("cybernautTrades") || "[]");
+
+function showTab(id,btn) {
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  refresh();
+}
+
+function save() {
+  localStorage.setItem("cybernautTrades",JSON.stringify(trades));
+  refresh();
+}
+
+function money(n) {
+  return "$"+Number(n).toFixed(2);
+}
+
+document.getElementById("date").valueAsDate=new Date();
+
+document.getElementById("tradeForm").addEventListener("submit",function(e) {
+  e.preventDefault();
+
+  const pnl=Number(document.getElementById("pnl").value);
+  const result=document.getElementById("result").value;
+
+  const trade={
+    id:Date.now(),
+    date:document.getElementById("date").value,
+    time:document.getElementById("time").value,
+    instrument:document.getElementById("instrument").value,
+    direction:document.getElementById("direction").value,
+    result:result,
+    entry:document.getElementById("entry").value,
+    exit:document.getElementById("exit").value,
+    pnl:pnl,
+    rr:Number(document.getElementById("rr").value)||0,
+    before:document.getElementById("before").value,
+    after:document.getElementById("after").value,
+    setup:document.getElementById("setup").value,
+    session:document.getElementById("session").value,
+    notes:document.getElementById("notes").value
+  };
+
+  trades.push(trade);
+  save();
+  this.reset();
+  document.getElementById("date").valueAsDate=new Date();
+  alert("Trade saved successfully!");
+});
+
+function deleteTrade(id) {
+  if(confirm("Delete this trade permanently?")) {
+    trades=trades.filter(t=>t.id!==id);
+    save();
+  }
+}
+
+function refresh() {
+  const total=trades.length;
+  const wins=trades.filter(t=>t.result==="win").length;
+  const losses=trades.filter(t=>t.result==="loss").length;
+  const pnl=trades.reduce((s,t)=>s+t.pnl,0);
+  const avg=total?trades.reduce((s,t)=>s+t.rr,0)/total:0;
+  const gp=trades.filter(t=>t.pnl>0).reduce((s,t)=>s+t.pnl,0);
+  const gl=Math.abs(trades.filter(t=>t.pnl<0).reduce((s,t)=>s+t.pnl,0));
+
+  document.getElementById("totalTrades").textContent=total;
+  document.getElementById("winRate").textContent=
+    (total?wins/total*100:0).toFixed(1)+"%";
+  document.getElementById("netPnl").textContent=money(pnl);
+  document.getElementById("netPnl").className="metric "+(pnl>=0?"green":"red");
+  document.getElementById("avgRR").textContent=avg.toFixed(2)+"R";
+  document.getElementById("wins").textContent=wins;
+  document.getElementById("losses").textContent=losses;
+
+  document.getElementById("pWins").textContent=wins;
+  document.getElementById("pLosses").textContent=losses;
+  document.getElementById("grossProfit").textContent=money(gp);
+  document.getElementById("grossLoss").textContent=money(gl);
+  document.getElementById("profitFactor").textContent=gl?(gp/gl).toFixed(2):(gp>0?"∞":"0.00");
+
+  renderTable();
+  renderCharts();
+  renderStats();
+  drawEquity();
+}
+
+function renderTable() {
+  const body=document.getElementById("tradeRows");
+  body.innerHTML="";
+
+  document.getElementById("emptyTrades").style.display=trades.length?"none":"block";
+
+  [...trades].reverse().forEach(t=>{
+    const row=document.createElement("tr");
+    const color=t.pnl>=0?"green":"red";
+    row.innerHTML=`
+      <td>${t.date}<br>${t.time}</td>
+      <td>${t.instrument}</td>
+      <td>${t.direction}</td>
+      <td>${t.result.toUpperCase()}</td>
+      <td class="${color}">${money(t.pnl)}</td>
+      <td><button class="danger" onclick="deleteTrade(${t.id})">Delete</button></td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+function renderCharts() {
+  const box=document.getElementById("chartList");
+  box.innerHTML="";
+
+  if(!trades.length) {
+    box.innerHTML='<div class="empty">Your trade charts will appear here.</div>';
+    return;
+  }
+
+  [...trades].reverse().forEach(t=>{
+    const card=document.createElement("div");
+    card.className="card";
+
+    const safeUrl=(url)=>/^https?:\/\//i.test(url||"")?url:"";
+
+    card.innerHTML=`
+      <h3>${t.instrument} | ${t.date} | ${t.direction}</h3>
+      <div class="trade-images">
+        <div>
+          <p class="muted">BEFORE ENTRY</p>
+          ${safeUrl(t.before)?`<img src="${safeUrl(t.before)}" alt="Before entry">`:'<p class="muted">No image added</p>'}
+        </div>
+        <div>
+          <p class="muted">AFTER ENTRY</p>
+          ${safeUrl(t.after)?`<img src="${safeUrl(t.after)}" alt="After entry">`:'<p class="muted">No image added</p>'}
+        </div>
+      </div>
+      <p>Setup: ${t.setup} | Session: ${t.session}</p>
+      <p class="${t.pnl>=0?'green':'red'}">P&L: ${money(t.pnl)}</p>
+      <p class="muted">Notes: ${escapeHTML(t.notes)}</p>
+    `;
+    box.appendChild(card);
+  });
+}
+
+function escapeHTML(str) {
+  return String(str||"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function renderStats() {
+  const sessions=["London","New York","Asian","Other"];
+  const setups=[...new Set(trades.map(t=>t.setup))];
+
+  document.getElementById("sessionStats").innerHTML=sessions.map(s=>{
+    const arr=trades.filter(t=>t.session===s);
+    const pnl=arr.reduce((a,t)=>a+t.pnl,0);
+    return `<p>${s}: <b>${arr.length} trades</b> | <span class="${pnl>=0?'green':'red'}">${money(pnl)}</span></p>`;
+  }).join("");
+
+  document.getElementById("strategyStats").innerHTML=setups.length?setups.map(s=>{
+    const arr=trades.filter(t=>t.setup===s);
+    const pnl=arr.reduce((a,t)=>a+t.pnl,0);
+    return `<p>${s}: <b>${arr.length} trades</b> | <span class="${pnl>=0?'green':'red'}">${money(pnl)}</span></p>`;
+  }).join(""):"No strategy data yet.";
+}
+
+function drawEquity() {
+  const canvas=document.getElementById("equityChart");
+  const ctx=canvas.getContext("2d");
+  const w=canvas.width=canvas.clientWidth*devicePixelRatio;
+  const h=canvas.height=200*devicePixelRatio;
+  ctx.clearRect(0,0,w,h);
+
+  ctx.strokeStyle="#26364a";
+  ctx.lineWidth=devicePixelRatio;
+  for(let i=1;i<4;i++){
+    ctx.beginPath();
+    ctx.moveTo(0,h*i/4);
+    ctx.lineTo(w,h*i/4);
+    ctx.stroke();
+  }
+
+  if(!trades.length) {
+    ctx.fillStyle="#8493a8";
+    ctx.font=14*devicePixelRatio+"px Arial";
+    ctx.fillText("Your equity curve will appear here",10,h/2);
+    return;
+  }
+
+  let balance=0;
+  const values=[0];
+  trades.forEach(t=>{
+    balance+=t.pnl;
+    values.push(balance);
+  });
+
+  const min=Math.min(...values,0);
+  const max=Math.max(...values,0);
+  const range=max-min||1;
+
+  ctx.strokeStyle="#00d9ff";
+  ctx.lineWidth=2.5*devicePixelRatio;
+  ctx.beginPath();
+
+  values.forEach((v,i)=>{
+    const x=i/(values.length-1)*w;
+    const y=h-((v-min)/range)*(h*0.85)-h*0.075;
+    if(i===0)ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+function exportCSV() {
+  if(!trades.length) {
+    alert("No trades to export.");
+    return;
+  }
+
+  const headers=["Date","Time","Instrument","Direction","Result","Entry","Exit","PnL","RR","Setup","Session","Notes"];
+  const rows=trades.map(t=>[
+    t.date,t.time,t.instrument,t.direction,t.result,
+    t.entry,t.exit,t.pnl,t.rr,t.setup,t.session,t.notes
+  ]);
+
+  const csv=[headers,...rows].map(row=>
+    row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+  ).join("\n");
+
+  const blob=new Blob([csv],{type:"text/csv"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="CYBERNAUTTRADERS-EDGE.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+window.addEventListener("resize",drawEquity);
+refresh();
+
+</script>
+</body>
+</html>
