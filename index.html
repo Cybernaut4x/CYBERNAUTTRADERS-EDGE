@@ -186,7 +186,7 @@ footer {text-align:center;color:var(--muted);padding:30px;font-size:11px}
   </div>
 
   <div id="replayChart" style="width:100%;height:350px;background:#111827;border-radius:12px;display:flex;align-items:center;justify-content:center;color:white;">
-    Your replay chart will appear here
+    
   </div>
 
   <div class="replay-controls">
@@ -1140,6 +1140,200 @@ refresh();
 })();
 
   
+// ===== CYBERNAUTTRADERS EDGE CHART REPLAY =====
+(function () {
+  const area = document.getElementById("replayChart");
+  if (!area || !window.LightweightCharts) {
+    console.error("Chart library or chart area missing");
+    return;
+  }
+
+  area.innerHTML = "";
+  area.style.display = "block";
+  area.style.height = "380px";
+  area.style.width = "100%";
+
+  const chart = LightweightCharts.createChart(area, {
+    width: area.clientWidth,
+    height: 380,
+    layout: {
+      background: { color: "#111827" },
+      textColor: "#d1d5db"
+    },
+    grid: {
+      vertLines: { color: "#263445" },
+      horzLines: { color: "#263445" }
+    },
+    rightPriceScale: { borderColor: "#34465b" },
+    timeScale: { timeVisible: true, borderColor: "#34465b" }
+  });
+
+  const candleOptions = {
+    upColor: "#00d68f",
+    downColor: "#ff526b",
+    borderUpColor: "#00d68f",
+    borderDownColor: "#ff526b",
+    wickUpColor: "#00d68f",
+    wickDownColor: "#ff526b"
+  };
+
+  const candles = typeof chart.addCandlestickSeries === "function"
+    ? chart.addCandlestickSeries(candleOptions)
+    : chart.addSeries(LightweightCharts.CandlestickSeries, candleOptions);
+
+  let data = [];
+  let position = 0;
+  let timer = null;
+
+  const status = document.getElementById("replayStatus");
+  const play = document.getElementById("replayPlay");
+
+  function updateStatus(message) {
+    if (status) status.textContent = message;
+  }
+
+  function showCandles() {
+    candles.setData(data.slice(0, position));
+    chart.timeScale().fitContent();
+    updateStatus("Replay: " + position + " / " + data.length + " candles");
+  }
+
+  function stopReplay() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (play) play.textContent = "▶ Play";
+  }
+
+  function nextCandle() {
+    if (position < data.length) {
+      position++;
+      showCandles();
+    } else {
+      stopReplay();
+      updateStatus("Replay finished.");
+    }
+  }
+
+  function loadData(newData) {
+    stopReplay();
+    data = newData.sort((a, b) => a.time - b.time);
+    position = Math.min(30, data.length);
+    showCandles();
+    updateStatus("Loaded " + data.length + " candles. Ready to replay.");
+  }
+
+  // Clearly labelled demonstration candles
+  const demo = [];
+  let price = 2650;
+  const start = Math.floor(Date.now() / 1000) - 60 * 60 * 60;
+
+  for (let i = 0; i < 60; i++) {
+    const open = price;
+    const close = open + (Math.sin(i * 1.7) * 4);
+    const high = Math.max(open, close) + 2;
+    const low = Math.min(open, close) - 2;
+    demo.push({
+      time: start + i * 3600,
+      open, high, low, close
+    });
+    price = close;
+  }
+
+  loadData(demo);
+  updateStatus("DEMO DATA — Import historical candles for real market replay.");
+
+  document.getElementById("replayBack")?.addEventListener("click", () => {
+    stopReplay();
+    position = Math.max(1, position - 1);
+    showCandles();
+  });
+
+  document.getElementById("replayNext")?.addEventListener("click", () => {
+    stopReplay();
+    nextCandle();
+  });
+
+  document.getElementById("replayReset")?.addEventListener("click", () => {
+    stopReplay();
+    position = 1;
+    showCandles();
+  });
+
+  play?.addEventListener("click", () => {
+    if (timer) {
+      stopReplay();
+      return;
+    }
+
+    if (position >= data.length) position = 1;
+
+    const speed = Number(
+      document.getElementById("replaySpeed")?.value || 1
+    );
+
+    play.textContent = "❚❚ Pause";
+    timer = setInterval(nextCandle, 1000 / speed);
+  });
+
+  document.getElementById("replayFile")?.addEventListener("change", event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = e => {
+      try {
+        const rows = e.target.result.trim().split(/\r?\n/);
+        const headers = rows.shift().toLowerCase().split(",").map(x => x.trim());
+
+        const index = name => headers.indexOf(name);
+        const ti = index("time") >= 0 ? index("time") :
+                   index("timestamp") >= 0 ? index("timestamp") : index("date");
+
+        const oi = index("open"), hi = index("high");
+        const li = index("low"), ci = index("close");
+
+        if ([ti, oi, hi, li, ci].some(x => x < 0))
+          throw new Error("CSV needs time, open, high, low and close columns.");
+
+        const parsed = rows.map(row => {
+          const c = row.split(",");
+          let t = c[ti].trim();
+          let time = /^\d+$/.test(t)
+            ? Number(t)
+            : Math.floor(Date.parse(t) / 1000);
+
+          if (time > 100000000000) time = Math.floor(time / 1000);
+
+          return {
+            time,
+            open: Number(c[oi]),
+            high: Number(c[hi]),
+            low: Number(c[li]),
+            close: Number(c[ci])
+          };
+        }).filter(x =>
+          Number.isFinite(x.time) &&
+          [x.open, x.high, x.low, x.close].every(Number.isFinite)
+        );
+
+        if (!parsed.length) throw new Error("No valid candles found.");
+        loadData(parsed);
+      } catch (error) {
+        updateStatus("Import error: " + error.message);
+      }
+    };
+
+    reader.readAsText(file);
+  });
+
+  new ResizeObserver(() => {
+    chart.applyOptions({ width: area.clientWidth });
+  }).observe(area);
+
+})();
+// ===== END CHART REPLAY =====
+
 </script>
 </body>
 </html>
