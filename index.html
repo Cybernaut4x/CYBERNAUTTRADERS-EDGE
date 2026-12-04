@@ -723,8 +723,8 @@ refresh();
       return d>=monday && d<sunday;
     }).reduce((s,t)=>s+Number(t.pnl||0),0);
 
-    const wins = monthTrades.filter(t=>t.result==="win").length;
-    const losses = monthTrades.filter(t=>t.result==="loss").length;
+    const wins = monthTrades.filter(t=>String(t.result).trim().toLowerCase()==="win").length
+    const losses = monthTrades.filter(t=>String(t.result).trim().toLowerCase()==="loss").length;
     const decided = wins+losses;
 
     document.getElementById("edgeWeekly").textContent=money(weekly);
@@ -754,9 +754,9 @@ refresh();
       const date=year+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
       const daily=trades.filter(t=>t.date===date);
       const pnl=daily.reduce((s,t)=>s+Number(t.pnl||0),0);
-      const dayWins=daily.filter(t=>t.result==="win").length;
-      const dayLosses=daily.filter(t=>t.result==="loss").length;
-      const color=daily.length?(pnl>=0?"positive":"negative"):"";
+  const dayWins=daily.filter(t=>String(t.result).trim().toLowerCase()==="win").length;
+      const dayLosses=daily.filter(t=>String(t.result).trim().toLowerCase()==="loss").length;
+      const color=dayWins>dayLosses?"positive":dayLosses>dayWins?"negative":"";
 
       heat.innerHTML+=`
         <div class="edge-day ${color}">
@@ -794,3 +794,4 @@ refresh();
 </script>
 </body>
 </html>
+
