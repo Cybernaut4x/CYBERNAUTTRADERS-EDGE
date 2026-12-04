@@ -150,14 +150,56 @@ footer {text-align:center;color:var(--muted);padding:30px;font-size:11px}
     TRADE WITH DISCIPLINE. EXECUTE WITH PRECISION.
   </div>
 </header>
-
+<button data-view="replay">Chart Replay</button>
 <nav>
   <button class="active" onclick="showTab('dashboard',this)">Dashboard</button>
   <button onclick="showTab('tradelog',this)">Trade Log</button>
   <button onclick="showTab('charts',this)">Charts</button>
   <button onclick="showTab('performance',this)">Performance</button>
 </nav>
+<section id="replay" class="view">
+  <h2>Chart Replay</h2>
 
+  <div class="replay-controls">
+    <label>Instrument</label>
+    <select id="replaySymbol">
+      <option value="XAUUSD">XAUUSD</option>
+    </select>
+
+    <label>Timeframe</label>
+    <select id="replayTimeframe">
+      <option>M1</option>
+      <option>M5</option>
+      <option>M15</option>
+      <option>H1</option>
+      <option>H4</option>
+    </select>
+
+    <label>Replay speed</label>
+    <select id="replaySpeed">
+      <option value="1">1x</option>
+      <option value="2">2x</option>
+      <option value="5">5x</option>
+      <option value="10">10x</option>
+    </select>
+  </div>
+
+  <div id="replayChart" style="width:100%;height:350px;background:#111827;border-radius:12px;display:flex;align-items:center;justify-content:center;color:white;">
+    Your replay chart will appear here
+  </div>
+
+  <div class="replay-controls">
+    <button id="replayBack">◀ Previous</button>
+    <button id="replayPlay">▶ Play</button>
+    <button id="replayNext">Next ▶</button>
+    <button id="replayReset">Reset</button>
+  </div>
+
+  <p id="replayStatus">Import historical candle data to begin replay.</p>
+
+  <label>Import candle data (CSV)</label>
+  <input type="file" id="replayFile" accept=".csv">
+</section>
 <main>
 
 <!-- DASHBOARD -->
@@ -788,6 +830,312 @@ refresh();
   };
 
   renderAdvanced();
+})();
+
+/* ===== CYBERNAUTTRADERS EDGE REPLAY ENGINE ===== */
+(function () {
+  const chart = document.getElementById("replayChart");
+  const file = document.getElementById("replayFile");
+  const play = document.getElementById("replayPlay");
+  const back = document.getElementById("replayBack");
+  const next = document.getElementById("replayNext");
+  const reset = document.getElementById("replayReset");
+  const speed = document.getElementById("replaySpeed");
+  const status = document.getElementById("replayStatus");
+
+  if (!chart || chart.dataset.engine) return;
+  chart.dataset.engine = "ready";
+
+  let candles = [];
+  let index = 0;
+  let timer = null;
+  let playing = false;
+  let tool = "info";
+  let positions = [];
+  let crosshair = null;
+
+  chart.innerHTML = "";
+  chart.style.position = "relative";
+  chart.style.height = "350px";
+  chart.style.background = "#111827";
+  chart.style.overflow = "hidden";
+
+  const canvas = document.createElement("canvas");
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+  canvas.style.display = "block";
+  chart.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d");
+
+  const tools = document.createElement("div");
+  tools.className = "replay-controls";
+  tools.innerHTML = `
+    <button data-tool="long">Long Position</button>
+    <button data-tool="short">Short Position</button>
+    <button data-tool="info">Info Line</button>
+  `;
+  chart.after(tools);
+
+  tools.addEventListener("click", function(e) {
+    if (!e.target.dataset.tool) return;
+    tool = e.target.dataset.tool;
+    tools.querySelectorAll("button").forEach(b => {
+      b.style.background =
+        b.dataset.tool === tool ? "#0891b2" : "";
+    });
+  });
+
+  function draw() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (!candles.length) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px Arial";
+      ctx.fillText("Import historical OHLC CSV data", 15, 30);
+      return;
+    }
+
+    const visible = candles.slice(0, index + 1);
+    const max = Math.max(...visible.map(c => c.high));
+    const min = Math.min(...visible.map(c => c.low));
+    const range = max - min || 1;
+
+    const pad = 20;
+    const priceY = p =>
+      h - pad - ((p - min) / range) * (h - pad * 2);
+
+    const step = (w - 20) / Math.max(visible.length, 1);
+    const body = Math.max(2, step * 0.6);
+
+    visible.forEach((c, i) => {
+      const x = 10 + i * step + step / 2;
+      const up = c.close >= c.open;
+
+      ctx.strokeStyle = up ? "#22c55e" : "#ef4444";
+      ctx.fillStyle = ctx.strokeStyle;
+
+      ctx.beginPath();
+      ctx.moveTo(x, priceY(c.high));
+      ctx.lineTo(x, priceY(c.low));
+      ctx.stroke();
+
+      const top = priceY(Math.max(c.open, c.close));
+      const bottom = priceY(Math.min(c.open, c.close));
+
+      ctx.fillRect(
+        x - body / 2,
+        top,
+        body,
+        Math.max(1, bottom - top)
+      );
+    });
+
+    positions.forEach(p => {
+      const y = priceY(p.price);
+      ctx.strokeStyle =
+        p.type === "long" ? "#22c55e" : "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.font = "12px Arial";
+      ctx.fillText(
+        p.type.toUpperCase() + " @ " + p.price.toFixed(2),
+        8,
+        Math.max(12, y - 5)
+      );
+    });
+
+    if (crosshair) {
+      ctx.strokeStyle = "#facc15";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(crosshair.x, 0);
+      ctx.lineTo(crosshair.x, h);
+      ctx.moveTo(0, crosshair.y);
+      ctx.lineTo(w, crosshair.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "11px Arial";
+    ctx.fillText(
+      "Candles: " + visible.length + " / " + candles.length,
+      10,
+      h - 5
+    );
+  }
+
+  function stop() {
+    playing = false;
+    clearInterval(timer);
+    if (play) play.textContent = "▶ Play";
+  }
+
+  function advance() {
+    if (index < candles.length - 1) {
+      index++;
+      draw();
+    } else {
+      stop();
+    }
+  }
+
+  if (file) {
+    file.addEventListener("change", function(e) {
+      const selected = e.target.files[0];
+      if (!selected) return;
+
+      const reader = new FileReader();
+
+      reader.onload = function() {
+        try {
+          const rows = reader.result.trim().split(/\r?\n/);
+          const headers = rows[0].split(",").map(x =>
+            x.trim().toLowerCase().replace(/"/g, "")
+          );
+
+          function get(row, names) {
+            const i = headers.findIndex(h => names.includes(h));
+            return i < 0 ? NaN :
+              Number(row[i].replace(/"/g, ""));
+          }
+
+          candles = rows.slice(1).map(line => {
+            const r = line.split(",");
+            return {
+              open: get(r, ["open", "o"]),
+              high: get(r, ["high", "h"]),
+              low: get(r, ["low", "l"]),
+              close: get(r, ["close", "c"])
+            };
+          }).filter(c =>
+            [c.open, c.high, c.low, c.close]
+              .every(Number.isFinite)
+          );
+
+          if (!candles.length) {
+            alert("CSV needs Open, High, Low and Close columns.");
+            return;
+          }
+
+          stop();
+          index = 0;
+          positions = [];
+          crosshair = null;
+          draw();
+
+          if (status) {
+            status.textContent =
+              "Loaded " + candles.length + " candles. Ready!";
+          }
+        } catch(err) {
+          alert("Could not read CSV file.");
+        }
+      };
+
+      reader.readAsText(selected);
+    });
+  }
+
+  if (play) {
+    play.addEventListener("click", function() {
+      if (playing) {
+        stop();
+        return;
+      }
+
+      if (!candles.length) {
+        alert("Import candle data first.");
+        return;
+      }
+
+      if (index >= candles.length - 1) index = 0;
+
+      playing = true;
+      play.textContent = "⏸ Pause";
+
+      const interval = () => {
+        clearInterval(timer);
+        const multiplier = Number(speed?.value || 1);
+        timer = setInterval(advance, 1000 / multiplier);
+      };
+
+      interval();
+    });
+  }
+
+  if (back) back.addEventListener("click", function() {
+    stop();
+    index = Math.max(0, index - 1);
+    draw();
+  });
+
+  if (next) next.addEventListener("click", function() {
+    stop();
+    advance();
+  });
+
+  if (reset) reset.addEventListener("click", function() {
+    stop();
+    index = 0;
+    positions = [];
+    crosshair = null;
+    draw();
+  });
+
+  if (speed) speed.addEventListener("change", function() {
+    if (!playing) return;
+    clearInterval(timer);
+    const multiplier = Number(speed.value || 1);
+    timer = setInterval(advance, 1000 / multiplier);
+  });
+
+  canvas.addEventListener("click", function(e) {
+    if (!candles.length) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const visible = candles.slice(0, index + 1);
+    const max = Math.max(...visible.map(c => c.high));
+    const min = Math.min(...visible.map(c => c.low));
+    const price = max - (y / rect.height) * (max - min);
+
+    if (tool === "long" || tool === "short") {
+      positions.push({
+        type: tool,
+        price: price
+      });
+      draw();
+      return;
+    }
+
+    crosshair = { x, y };
+    draw();
+
+    if (status) {
+      status.textContent = "Info Line | Price: " + price.toFixed(2);
+    }
+  });
+
+  draw();
 })();
 
   
